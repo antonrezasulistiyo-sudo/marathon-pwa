@@ -1,5 +1,6 @@
-var KEY="mp_v2",S={dist:"M",race:"",goal:"",cp:0,csp:0,kg:0,runs:6,method:"pal",km:30,long:14,inj:[],sess:"A",sCat:"L",lvl:"p",start:"",startKey:"",snap:null,done:{}},ST=null,F=null,vw=0,GP=null,CV="plan";
+var KEY="mp_v2",S={dist:"M",race:"",goal:"",cp:0,csp:0,kg:0,runs:5,v:2,method:"pal",km:30,long:14,inj:[],sess:"A",sCat:"L",lvl:"p",start:"",startKey:"",snap:null,done:{}},ST=null,F=null,vw=0,GP=null,CV="plan";
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+if(S.v!==2){S.runs=5;S.v=2;try{save()}catch(e){}}
 try{ST=JSON.parse(localStorage.getItem("mp_strava"))}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
@@ -82,12 +83,12 @@ function plan(){
   else if(ph==="Peak"&&!inj&&D.km>=21)lt=lr.toFixed(0)+" km, "+Math.round(lr*.3)+" km terakhir @ "+p2s(P.r)+"/km"+pw(D.rw[0],D.rw[1]);
   else lt=E(lr);
   var sat=ult&&(ph==="Build"||ph==="Peak")&&left>0?"Back-to-back: "+E(lr*.5):E(rs*.25)+(left>0?" + 4 strides":" (shakeout)");
-  out.push({w:w,ph:ph,tot:tot,rec:rec,left:left,days:[
+  out.push({w:w,ph:ph,tot:tot,rec:rec,left:left,note:genNote(ph,rec,left),days:[
    ["Sen","R","Istirahat atau mobilitas"],
-   ["Sel",left===0?"E":"Q",left===0?qual(D,ph,0,inj,P):q.toFixed(1)+" km total · "+qual(D,ph,left,inj,P)+" · RPE 6–8",{k:left===0?5:q}],
-   ["Rab","E",E(rs*.35)+" + Strength A",{k:rs*.35,e:1}],
-   ["Kam","E",E(rs*.4),{k:rs*.4,e:1}],
-   ["Jum","S","Strength B (ringan, tanpa kelelahan kaki)"],
+   ["Sel",left===0?"E":"Q",left===0?qual(D,ph,0,inj,P):q.toFixed(1)+" km total · "+qual(D,ph,left,inj,P)+" · RPE 6–8"+(left>0?" + Strength A (opsional, setelah lari)":""),{k:left===0?5:q}],
+   ["Rab","E",E(rs*.35),{k:rs*.35,e:1}],
+   ["Kam","E",E(rs*.4)+" + Strength B (ringan, setelah lari)",{k:rs*.4,e:1}],
+   ["Jum","R","Istirahat total atau mobilitas ringan"],
    ["Sab","E",sat,{k:ult&&(ph==="Build"||ph==="Peak")&&left>0?lr*.5:rs*.25,e:1}],
    ["Min","L",lt,left===0?{race:1}:{k:lr,e:1}]]})}
  return{w:out,warn:warn,peak:peak,lgMax:Math.max.apply(null,out.map(function(o){return Math.min(o.tot*D.pc,D.lg)}))}}
@@ -100,23 +101,27 @@ function feas(D){
  return"<div class='card'><b>Prediksi dari kebugaran sekarang: "+fmtT(pr)+"</b><div class='mu'>Diambil dari PB dan lari terbaik Strava yang paling cepat setelah dikonversi ke "+D.n+". Target "+fmtT(g)+": "+m+" ("+(d*100).toFixed(1)+"%). Pace latihan (easy, tempo, interval) dihitung dari kebugaran ini, sedangkan pace race dari target waktu. Perkiraan kasar; makin jauh jaraknya makin tidak pasti.</div></div>"}
 function viewPlan(){
  var D=DIST[S.dist],P=paces(),pl=plan(),W=pl.w[vw]||pl.w[0],h="<h1>"+D.n+"</h1>";
- h+="<div class='mu'>Target "+fmtT(goalSec())+" · pace race "+p2s(P.r)+"/km · "+pl.w.length+" minggu"+(S.race?" · race "+S.race:"")+"</div>"+feas(D);
+ var acc=function(t,c){return"<details class='acc'><summary>"+t+"</summary>"+c+"</details>"};
+ h+="<div class='mu'>Target "+fmtT(goalSec())+" · pace race "+p2s(P.r)+"/km · "+pl.w.length+" minggu"+(S.race?" · race "+S.race:"")+"</div>";
+ h+="<div class='card' style='margin-top:14px'><div class='wk'><button onclick='mv(-1)' aria-label='Minggu sebelumnya'>‹</button><div style='text-align:center'><h3>Minggu "+W.w+" / "+pl.w.length+"</h3><div class='mu'>"+W.ph+(W.rec?" · pekan pemulihan":"")+"</div></div><button onclick='mv(1)' aria-label='Minggu berikutnya'>›</button></div><div class='bar' style='margin-top:12px'><div style='width:"+(W.w/pl.w.length*100)+"%'></div></div></div>";
+ h+=wkInfo(W);
  pl.warn.forEach(function(x){h+="<div class='warn'>"+x+"</div>"});
- if(pl.ns)h+=nsCard(pl);
- h+="<div class='card'><div class='wk'><button onclick='mv(-1)' aria-label='Minggu sebelumnya'>‹</button><div style='text-align:center'><h3>Minggu "+W.w+" / "+pl.w.length+"</h3><div class='mu'>"+W.ph+(W.rec?" · pekan pemulihan":"")+" · "+(W.mins?"±"+Math.floor(W.mins/60)+"j"+("0"+W.mins%60).slice(-2)+"m":"±"+W.tot.toFixed(0)+" km")+"</div></div><button onclick='mv(1)' aria-label='Minggu berikutnya'>›</button></div><div class='bar' style='margin-top:12px'><div style='width:"+(W.w/pl.w.length*100)+"%'></div></div></div>";
  if(F&&F.acwr>1.3&&vw===0)h+="<div class='warn'>Beban 7 hari terakhir tinggi dibanding rata-rata 4 minggu (ACWR "+F.acwr.toFixed(2)+"). Minggu pertama sengaja diturunkan. Lihat tab Insight.</div>";
  if(W.ph.indexOf("minggu tes")>-1)h+="<div class='warn'>Minggu tes: istirahat dan makan yang cukup, jangan menambah latihan beban atau kegiatan melelahkan lain. Setelah tes, hitung CP baru di Profil agar target latihan ikut diperbarui.</div>";
  if(S.inj.length)h+="<div class='warn'>Mode cedera ("+S.inj.map(function(k){return INJ[k].n}).join(", ")+(pl.ns?"): durasi easy, interval, dan long run dikurangi 15%. Jika nyeri lebih dari 3/10, ganti sesi interval dengan easy atau istirahat. ":"): volume maksimum dikurangi 15%, sesi cepat diganti ringan, pemulihan tiap 3 minggu. ")+S.inj.map(function(k){return INJ[k].run}).join(" ")+"</div>";
- var td=(new Date().getDay()+6)%7;
+ h+="<h2>Jadwal minggu ini</h2>";
  W.days.forEach(function(d,i){var t=TAG[d[1]],dt=wkMon(vw,pl.w.length);dt.setDate(dt.getDate()+i);var s=ds(dt),on=!!S.done[s],isT=s===ds(new Date());
-  h+="<div class='card day"+(isT?" today":"")+"'><div class='dn'>"+d[0]+"<br><span style='font-weight:500'>"+dt.getDate()+"/"+(dt.getMonth()+1)+"</span></div><div><span class='tag "+t[0]+"'>"+t[1]+"</span><div>"+d[2]+"</div>"+svLine(s,d)+"</div>"+(d[1]==="R"?"<div></div>":"<button class='chk"+(on?" on":"")+"' onclick=\"tk('"+s+"')\" aria-label='Tandai selesai'>✓</button>")+"</div>"});
- h+=pl.ns?nsRules():"<p class='mu'>Aturan keamanan di program: kenaikan volume maksimum 8% per minggu, pekan pemulihan berkala, maksimum 2 sesi berat per minggu (kualitas dan long run) dengan jeda 2 hari, taper sebelum race. Pace dan watt hanya panduan; sesi easy harus nyaman (bisa ngobrol).</p>";
- h+=icuCard();$("v-plan").innerHTML=h}
+  h+="<div class='card day d-"+d[1]+(isT?" today":"")+"'><div class='dn'><span class='dw'>"+d[0]+"</span><span class='dnum'>"+dt.getDate()+"</span><span class='dmo'>"+MON[dt.getMonth()]+"</span></div><div><span class='tag "+t[0]+"'>"+t[1]+"</span><div>"+d[2]+"</div>"+svLine(s,d)+"</div>"+(d[1]==="R"?"<div></div>":"<button class='chk"+(on?" on":"")+"' onclick=\"tk('"+s+"')\" aria-label='Tandai selesai'>✓</button>")+"</div>"});
+ h+=acc("Prediksi dan kebugaran",feas(D));
+ if(pl.ns)h+=acc("Metode dan kriteria masuk",nsCard(pl));
+ h+=pl.ns?acc("Aturan main program",nsRules()):"<p class='mu'>Aturan keamanan di program: kenaikan volume maksimum 8% per minggu, pekan pemulihan berkala, maksimum 2 sesi berat per minggu (kualitas dan long run) dengan jeda 2 hari, taper sebelum race. Pace dan watt hanya panduan; sesi easy harus nyaman (bisa ngobrol).</p>";
+ h+=acc("Ekspor ke Intervals.icu",icuCard());$("v-plan").innerHTML=h}
+
 function mv(n){var l=plan().w.length;vw=Math.max(0,Math.min(l-1,vw+n));viewPlan();window.scrollTo(0,0)}
 
 function pbCard(){
  var c=cands(),D=DIST[S.dist];if(!c.length)return"";
- var rows=c.map(function(x){return"<tr><td style='text-align:left'>"+x.n+(x.rank===1?" 🏅":"")+"</td><td>"+fmtT(x.s)+(x.d?" <span class='mu'>("+x.d+")</span>":"")+"</td><td>"+fmtT(rg(x,D.km))+"</td></tr>"}).join("");
+ var rows=c.map(function(x){return"<tr><td style='text-align:left'>"+x.n+(x.rank===1?" 🏅":"")+"</td><td>"+fmtT(x.s)+(x.d?"<br><span class='mu' style='font-size:12px'>"+x.d+"</span>":"")+"</td><td>"+fmtT(rg(x,D.km))+"</td></tr>"}).join("");
  return"<div class='card'><b>PB dan kecocokan dengan target</b><div class='scroll'><table><tr><th style='text-align:left'>Data Strava</th><th>Waktu</th><th>Setara "+D.n+"</th></tr>"+rows+"</table></div><div class='mu'>Target kamu: "+fmtT(goalSec())+". 🏅 = PR Strava. PB hanya dari aktivitas terbaru yang dibaca aplikasi, jadi PB lama di luar 12 minggu terakhir bisa belum muncul.</div></div>"}
 
 /* ---- Marathon: gaya Norwegian Singles (Coach Steve Palladino), disusun ulang dengan kata sendiri ---- */
@@ -136,7 +141,7 @@ function levelTxt(){
  t=m>15300?"di bawah Level 3 (sumber menyarankan General Build plan dulu)":m>=12600?"Level 3":m>=10500?"Level 4":m>=9600?"Level 4 atau 5":"di atas Level 5 (tidak tersedia untuk gaya ini)";
  return src+fmtT(m)+": "+t+". Isi berat badan dan CP untuk penentuan yang lebih tepat."}
 function planNS(){
- var q=NSP[S.dist],N=q.N,D=DIST[S.dist],out=[],P=paces(),Tp=P.t,runs=+S.runs||6,inj=S.inj.length>0,k=inj?.85:1,pe=Tp/.78,warn=[],L=wl();
+ var q=NSP[S.dist],N=q.N,D=DIST[S.dist],out=[],P=paces(),Tp=P.t,runs=+S.runs||5,inj=S.inj.length>0,k=inj?.85:1,pe=Tp/.78,warn=[],L=wl();
  var pc=function(a,b){return S.cp>0?" · "+Math.round(S.cp*a)+"–"+Math.round(S.cp*b)+" W":""};
  var tg=function(b){return p2s(Tp/b[1])+"–"+p2s(Tp/b[0])+"/km"+pc(b[0],b[1])};
  var BA=[.94,.98],BB=[.90,.94],BC=[.87,.91];
@@ -150,15 +155,15 @@ function planNS(){
   return{t:n+"×"+c.l+" mnt @ "+tg(c.b)+" ("+c.n+"), jeda "+c.rc+" mnt jog ringan · WU 10 + CD 10 mnt · ±"+tot+" mnt",m:tot,i:ivl(n,c.l,c.rc,c.b)}};
  var testW={};for(var x=4;x<=N-3;x+=4)testW[x]=(x/4)%2?"cp":"5k";testW[N-1]="cp";
  var TR=0;for(var y=1;y<=N-2;y++)if(!testW[y])TR++;
- var tr=0,le=q.e[0],lw=q.w[0],ll=q.lr[0],pk=0,nm=["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
- var pat={6:"E W E W E L O",5:"O W E W E L O",4:"O W E W O L O",7:"E W E W E L E"}[runs]||"E W E W E L O";
+ var tr=0,le=q.e[0],lw=q.w[0],ll=q.lr[0],pk=0,pE=0,pW=0,pL=0,sa=S.snap?(S.snap.acwr||0):((F&&F.acwr)||0),nm=["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
+ var pat={4:"O W O W O E L",5:"O W E W O E L",6:"E W E W O E L",7:"E W E W E E L"}[runs]||"O W E W O E L";
  var lin=function(a,p){return a[0]+(a[1]-a[0])*p};
  for(var w=1;w<=N;w++){
   var tk=testW[w],e,Wt,lr,mt=0,s1,s2,ph=w<=Math.round(N*.25)?"Base":w<=N-5?"Build":w<=N-2?"Peak":"Taper";
   if(w===N){e=30;lr=0;Wt=30}
   else if(w===N-1){e=r5(q.e[1]*.8*k);Wt=lw;lr=r5(q.lr[1]*.5*k);mt=q.mt?r5(q.mt[1]*.5):0}
-  else if(!tk){tr++;var p=TR>1?(tr-1)/(TR-1):1;e=r5(lin(q.e,p)*k);Wt=r5(lin(q.w,p)*k);lr=r5(lin(q.lr,p)*k);mt=q.mt?r5(lin(q.mt,p)):0;le=e;lw=Wt;ll=lr}
-  else{e=le;Wt=lw;lr=ll;mt=0}
+  else if(!tk){tr++;var p=TR>1?(tr-1)/(TR-1):1,f1=tr===1?(sa>1.5?.75:sa>1.3?.85:1):1;e=r5(lin(q.e,p)*k*f1);Wt=r5(lin(q.w,p)*k*f1);lr=r5(lin(q.lr,p)*k*f1);mt=q.mt?r5(lin(q.mt,p)):0;if(pE&&e>pE+5)e=pE+5;if(pW&&Wt>pW+5)Wt=pW+5;if(pL&&lr>pL+10)lr=pL+10;pE=e;pW=Wt;pL=lr;le=e;lw=Wt;ll=lr}
+  else{e=r5(le*.85);Wt=lw;lr=r5(ll*.85);mt=0}
   if(w===N){s1={t:"4×3 mnt @ "+tg(BB)+", jeda 2 mnt · WU 10 + CD 10 mnt · ±30 mnt",m:30,i:ivl(4,3,2,BB)};s2=null}
   else if(tk==="cp"){s1={t:"TES CP 3 menit: WU 15 mnt + 3 akselerasi, lalu 3 mnt usaha maksimal (catat rata-rata watt atau pace), CD 10 mnt"+(w===N-1?" · tes pra-race":""),m:35};s2={t:"TES CP 12 menit: WU 15 mnt, lalu 12 mnt usaha maksimal dengan pacing rata (catat rata-rata watt atau pace), CD 10 mnt",m:40}}
   else if(tk==="5k"){s1={t:"TES 5K time trial atau 20 mnt usaha maksimal · WU 15 + CD 10 mnt",m:45};s2=null}
@@ -166,7 +171,7 @@ function planNS(){
   var lrT=w===N?"🏁 RACE DAY: "+D.n+", target "+fmtT(goalSec()):lr+" mnt (±"+(lr*60/pe).toFixed(0)+" km) easy"+(mt>0?", dengan 3×"+Math.round(mt/3)+" mnt @ "+tg(q.mb)+" ("+q.ml+"), jeda 5 mnt easy":(q.mt?", tanpa blok tempo di minggu tes":", easy penuh tanpa blok tempo"));
   var lrI=null;if(w!==N){if(mt>0){var bb=Math.round(mt/3),RR=Math.max(lr-3*bb-10,10),bf=Math.round(RR*.6);lrI="- "+bf+"m "+ezr+"\n\n2x\n- "+bb+"m "+pcr(q.mb)+"\n- 5m "+ezr+"\n\n- "+bb+"m "+pcr(q.mb)+"\n- "+(RR-bf)+"m "+ezr}else lrI="- "+lr+"m "+ezr}
   var Dy=[],tot=0,fa=true,wi=0;
-  if(w===N){Dy=[["Sen","E",easyT(30,true),{i:easyI(30,true),m:30}],["Sel","Q",s1.t,{i:s1.i,m:30}],["Rab","E",easyT(30,false),{i:easyI(30,false),m:30}],["Kam","E",easyT(25,false),{i:easyI(25,false),m:25}],["Jum","R","Istirahat, siapkan perlengkapan dan rencana power race"],["Sab","E","20 mnt shakeout + 4×10 dtk akselerasi halus",{i:easyI(20,true),m:20}],["Min","L",lrT,{race:1}]];tot=135}
+  if(w===N){Dy=[["Sen","R","Istirahat total atau mobilitas ringan"],["Sel","Q",s1.t,{i:s1.i,m:30}],["Rab","E",easyT(30,true),{i:easyI(30,true),m:30}],["Kam","E",easyT(25,false),{i:easyI(25,false),m:25}],["Jum","R","Istirahat, siapkan perlengkapan dan rencana power race"],["Sab","E","20 mnt shakeout + 4×10 dtk akselerasi halus",{i:easyI(20,true),m:20}],["Min","L",lrT,{race:1}]];tot=105}
   else pat.split(" ").forEach(function(c,i){var key,tx,xx=null;
    if(c==="E"){key="E";xx={i:easyI(e,fa),m:e};tx=easyT(e,fa);fa=false;tot+=e}
    else if(c==="W"){var s=wi===0?s1:s2;wi++;
@@ -176,7 +181,7 @@ function planNS(){
    else{key="R";tx="Istirahat total atau mobilitas ringan"}
    Dy.push([nm[i],key,tx,xx])});
   pk=Math.max(pk,tot);
-  out.push({w:w,ph:ph+(tk?" · minggu tes "+(tk==="cp"?"CP 3'/12'":"5K/20'"):"")+(w===N?" · race week":""),tot:tot/6,mins:Math.round(tot),rec:false,left:N-w,days:Dy})}
+  out.push({w:w,ph:ph+(tk?" · minggu tes "+(tk==="cp"?"CP 3'/12'":"5K/20'"):"")+(w===N?" · race week":""),tot:tot/6,mins:Math.round(tot),km:Dy.reduce(function(a,d){var x=d[3];return(!x||!x.m)?a:a+x.m*60/(d[1]==="Q"?Tp/.85:pe)},0),rec:false,left:N-w,note:nsNote(w,N,tk,ph),days:Dy})}
  var m0=out[0].mins,lr0=q.lr[0];
  if(L!==null){if(L>=N)warn.push("Race masih "+L+" minggu lagi. Program "+N+" minggu baru perlu dimulai "+(L-N)+" minggu dari sekarang; sampai itu jaga base easy dan lakukan tes CP.");else if(L>=1)warn.push("Waktu ke race "+L+" minggu, kurang dari "+N+". Program ditampilkan mulai minggu "+(N+1-L)+"; jangan mengejar minggu yang terlewat.")}
  if(!(S.cp>0)&&!(S.csp>0))warn.push("CP belum diisi. Sumber menekankan perlunya estimasi CP yang valid dan baru (maksimal ±6 minggu). Sementara target ditampilkan sebagai pace perkiraan dari Strava. Lakukan tes 3'/12' lalu hitung di Profil.");
@@ -184,10 +189,10 @@ function planNS(){
  return{w:out,warn:warn,peak:pk*60/pe,lgMax:q.lr[1]*k*60/pe,ns:true,meta:{N:N,m0:m0,m1:pk,lr0:lr0,lr1:q.lr[1],e0:q.e[0],e1:q.e[1]}}}
 function nsCard(pl){
  var ok=function(b){return b?"✅":"⚠️"},f=F,M=pl.meta,D=DIST[S.dist],hm=function(m){return Math.floor(m/60)+"j"+("0"+m%60).slice(-2)};
- var h="<div class='card'><b>Metode: Norwegian Singles (Coach Steve Palladino)</b><div class='mu'>"+M.N+" minggu, "+(S.runs||6)+" lari per minggu. Sesi keras hanya interval subthreshold dengan jeda pendek, sisanya easy aerobic. Threshold = CP. Semua sesi ditentukan durasi dan % CP, bukan jarak. Tes bergantian tiap 4 minggu (CP 3'/12' dan 5K/20 mnt) untuk memperbarui CP, dan target latihan ikut naik bila CP naik.</div>";
+ var h="<div class='card'><b>Metode: Norwegian Singles (Coach Steve Palladino)</b><div class='mu'>"+M.N+" minggu, "+(S.runs||5)+" lari per minggu. Sesi keras hanya interval subthreshold dengan jeda pendek, sisanya easy aerobic. Threshold = CP. Semua sesi ditentukan durasi dan % CP, bukan jarak. Tes bergantian tiap 4 minggu (CP 3'/12' dan 5K/20 mnt) untuk memperbarui CP, dan target latihan ikut naik bila CP naik.</div>";
  if(S.dist!=="M")h+="<div class='warn' style='margin-top:8px'>Panduan Palladino hanya membahas marathon. Untuk "+D.n+", struktur yang sama saya adaptasi sendiri: lama program, durasi long run, dan blok tempo."+(S.dist==="HM"?"":" Tidak ada blok tempo di long run.")+" Gaya ini juga tidak memakai interval di atas CP, jadi tidak ada sesi pace race; rencanakan power race dari tes CP.</div>";
  h+="<div class='mu' style='margin-top:8px'><b>Level:</b> "+levelTxt()+"<br>Angka volume acuan program ini: easy "+M.e0+" ke "+M.e1+" mnt, long run "+hm(M.lr0)+" ke "+hm(M.lr1)+", total "+hm(M.m0)+" ke "+hm(M.m1)+" per minggu. Level 4 dan 5 memakai volume dan intensitas berbeda dari tabel Level yang tidak bisa saya akses.</div>";
- if(f)h+="<div class='mu' style='margin-top:8px'><b>Kriteria masuk (dari Strava):</b><br>"+ok(f.rpw>=(S.runs||6)*.8)+" "+f.rpw.toFixed(1)+" lari/minggu (target "+(S.runs||6)+")<br>"+ok(f.mn4>=M.m0*.9)+" "+Math.round(f.mn4)+" mnt lari/minggu (acuan awal "+M.m0+")<br>"+ok(f.lgMin>=M.lr0*.9)+" long run terpanjang "+Math.round(f.lgMin)+" mnt (acuan awal "+M.lr0+")</div>";
+ if(f)h+="<div class='mu' style='margin-top:8px'><b>Kriteria masuk (dari Strava):</b><br>"+ok(f.rpw>=(S.runs||5)*.8)+" "+f.rpw.toFixed(1)+" lari/minggu (target "+(S.runs||5)+")<br>"+ok(f.mn4>=M.m0*.9)+" "+Math.round(f.mn4)+" mnt lari/minggu (acuan awal "+M.m0+")<br>"+ok(f.lgMin>=M.lr0*.9)+" long run terpanjang "+Math.round(f.lgMin)+" mnt (acuan awal "+M.lr0+")</div>";
  h+="<div class='mu' style='margin-top:8px'>Estimasi saya, bukan dari tabel Level: persentase CP tiap jenis interval, bentuk repetisi per minggu, progres di minggu tes, dan taper di minggu-minggu terakhir.</div></div>";
  return h}
 function nsRules(){return"<div class='card'><b>Aturan main program</b><ul class='mu' style='padding-left:18px;margin:8px 0 0'><li>Jangan melampaui target power. Mulai interval dari batas bawah, naik hanya bila terasa baik.</li><li>Easy berarti rata-rata ≤ 80% CP dan bisa bicara kalimat panjang. Durasi easy maksimal 60 menit.</li><li>Tidak ada dua hari berat berturut-turut. Selalu sisakan minimal satu hari easy atau libur antara interval dan long run.</li><li>Ragu-ragu, lewati saja. Sakit, sangat lelah, atau nyeri yang berkembang berarti libur, dan sesi yang terlewat tidak diganti.</li><li>Jangan ubah pengaturan berat badan di perangkat power selama program.</li><li>Bila suhu berubah ≥5°C atau ketinggian ≥600 m dari kondisi saat tes CP, koreksi target power.</li><li>Rencanakan power race setelah tes CP pra-race, 7–10 hari sebelum lomba. Jangan balapan half marathon di tengah program.</li></ul></div>"}
@@ -248,6 +253,25 @@ function icuSend(){
  fetch("/api/intervals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:ICU.id.trim(),key:ICU.key.trim(),events:ev})}).then(function(r){return r.json().catch(function(){return{ok:false,status:r.status}})}).then(function(d){
   if(d.ok)o.innerHTML="✅ "+d.count+" sesi terkirim. Buka kalender Intervals.icu untuk memeriksanya.";
   else o.textContent=(d.status===401||d.status===403?"Ditolak Intervals.icu: periksa Athlete ID dan API key. ":"Gagal ("+(d.status||"jaringan")+"). ")+(d.detail||d.error||"")}).catch(function(){o.textContent="Gagal terhubung. Coba lagi."})}
+
+var CHK="Kurangi atau lewati sesi (jangan diganti) bila nyeri memburuk, tidur terganggu, denyut istirahat naik beberapa hari berturut-turut, atau pace easy terasa jauh lebih berat.";
+function nsNote(w,N,tk,ph){
+ if(w===N)return"Minggu race: volume rendah supaya segar. Dua lari easy pendek dengan akselerasi, satu sesi interval ringan, istirahat total Senin dan Jumat, lalu race hari Minggu sesuai rencana power race. Jangan mencoba hal baru.";
+ if(w===N-1)return"Minggu taper dan tes pra-race: tes CP 3 mnt (Selasa) dan 12 mnt (Kamis) di hari terpisah, lalu susun power race dari CP baru. Easy dan long run dikurangi. "+CHK;
+ if(tk==="cp")return"Minggu tes: easy dan long run diturunkan ±15% supaya segar untuk dua tes maksimal (3 mnt dan 12 mnt di hari terpisah). Setelah tes, hitung CP baru di Profil. Tanpa latihan beban tambahan. "+CHK;
+ if(tk==="5k")return"Minggu tes: satu time trial 5K atau 20 menit maksimal; sesi interval kedua diganti easy. Easy dan long run diturunkan ±15%. "+CHK;
+ return{Base:"Bangun rutinitas: easy konsisten dan dua sesi subthreshold dengan jeda pendek. Tetap di batas bawah rentang power dan selesaikan dengan merasa masih bisa menambah.",Build:"Durasi interval dan long run naik bertahap. Jaga easy benar-benar easy (≤ 80% CP); keras hanya di dua sesi interval.",Peak:"Puncak durasi long run dan blok tempo. Prioritaskan tidur dan makan; lewati sesi bila sangat lelah.",Taper:"Kurangi volume, pertahankan sedikit ketajaman."}[ph]+" "+CHK}
+function genNote(ph,rec,left){
+ if(left===0)return"Minggu race: istirahat cukup, lari easy pendek, satu sesi ringan, tanpa latihan baru. Siapkan perlengkapan dan strategi pace.";
+ if(rec)return"Pekan pemulihan: volume turun ±20% supaya tubuh menyerap latihan. Jangan diisi lari ekstra. "+CHK;
+ return{Base:"Bangun fondasi: mayoritas lari easy, satu sesi kualitas ringan. Selesaikan dengan merasa masih bisa menambah.",Build:"Volume dan kualitas naik bertahap. Jaga lari easy benar-benar easy.",Peak:"Puncak beban. Prioritaskan tidur dan makan; lewati sesi bila sangat lelah.",Taper:"Kurangi volume, pertahankan sedikit ketajaman."}[ph]+" "+CHK}
+var MON=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+function wkInfo(W){
+ var gen=!W.mins,E=[],Q=[],L="",n=0;
+ W.days.forEach(function(d){var x=d[3]||{},v=gen?(x.k?x.k.toFixed(0)+" km":""):(x.m?x.m+" mnt":"");if(d[1]==="E"){n++;if(v)E.push(v)}else if(d[1]==="Q"){n++;if(v)Q.push(v)}else if(d[1]==="L"){n++;L=v}});
+ var dur=gen?"":Math.floor(W.mins/60)+"j"+("0"+W.mins%60).slice(-2)+"m",km=gen?"±"+W.tot.toFixed(0)+" km":(W.km?"±"+Math.round(W.km)+" km":"-");
+ var T=gen?[["Jarak",km],["Lari",n],["Fase",W.ph.split(" ")[0]]]:[["Durasi","±"+dur],["Jarak",km],["Lari",n]];
+ return"<div class='card'><b>Target minggu ini</b><div class='tiles'>"+T.map(function(t){return"<div class='tile'><span>"+t[0]+"</span><b>"+t[1]+"</b></div>"}).join("")+"</div><div class='mu'>"+(E.length?"Easy: "+E.join(" · ")+". ":"")+(Q.length?"Kualitas: "+Q.join(" · ")+". ":"")+(L?"Long run: "+L+".":"")+"</div><div class='mu' style='margin-top:8px'>"+(W.note||"")+"</div></div>"}
 /* ---- Insight ---- */
 function viewIns(){
  var h="<h1>Insight latihan</h1>";
@@ -415,7 +439,7 @@ function strHtml(){
  h+="<h1>Strength untuk pelari</h1><div class='mu'>Tiga bagian: lower body, core, dan mobilitas. Isi menyesuaikan cedera di Profil dan fase program ("+ph+").</div>";
  h+="<div class='chips' style='margin-top:12px'>"+["p","b"].map(function(x){return"<button class='chip"+((S.lvl||"p")===x?" on":"")+"' onclick=\"S.lvl='"+x+"';save();viewStr()\">"+(x==="p"?"Pemula":"Berpengalaman")+"</button>"}).join("")+"</div>";
  h+="<div class='chips' style='margin-top:10px'>"+Object.keys(CATN).map(function(x){return"<button class='chip"+(cat===x?" on":"")+"' onclick=\"S.sCat='"+x+"';save();viewStr()\">"+CATN[x]+"</button>"}).join("")+"</div>";
- h+="<div class='card'><b>Aturan dasar</b><div class='mu'>Dua sesi per minggu (±30–40 menit) di hari lari keras, bukan di hari easy. Sesi A: lower body kuat dan core. Sesi B: satu kaki, plyometric bila diizinkan, dan core. Mobilitas dinamis 5–8 menit sebelum lari. Bukti pada pelari: beban berat plus plyometric 2–3×/minggu selama 8–12 minggu atau lebih memperbaiki running economy. Pemula mulai dengan teknik dan beban sedang dulu; beban berat hanya untuk yang tekniknya mapan dan bebas cedera.</div></div>";
+ h+="<details class='acc'><summary>Aturan dasar latihan beban</summary><div class='card mu'>Dua sesi per minggu (±30–40 menit) di hari lari keras, bukan di hari easy. Sesi A: lower body kuat dan core. Sesi B: satu kaki, plyometric bila diizinkan, dan core. Mobilitas dinamis 5–8 menit sebelum lari. Bukti pada pelari: beban berat plus plyometric 2–3×/minggu selama 8–12 minggu atau lebih memperbaiki running economy. Pemula mulai dengan teknik dan beban sedang dulu; beban berat hanya untuk yang tekniknya mapan dan bebas cedera.</div></details>";
  inj.forEach(function(k){var g=IG[k];if(!g)return;h+="<div class='card'><b>Cedera: "+INJ[k].n+"</b><div class='mu'>"+g.ev+"</div><div class='mu' style='margin-top:6px'><b>Cara kerja:</b> "+g.how+"</div><div class='warn' style='margin-top:8px'>"+g.red+"</div>"+"</div>"});
  var all=SL.filter(function(e){return e.c===cat}),skip=[],show=all.filter(function(e){if(e.av&&e.av.some(sel)){skip.push(e.n);return false}return true});
  var pri=show.filter(function(e){return(e.rh||[]).some(sel)}),rest=show.filter(function(e){return!(e.rh||[]).some(sel)});
@@ -434,17 +458,17 @@ function stravaCard(){
  return"<div class='card'><b>Terhubung ke Strava</b><div class='mu'>"+(F?F.n+" lari dalam 12 minggu · "+F.avg4.toFixed(0)+" km/minggu (4 minggu) · long run "+F.longest.toFixed(0)+" km":"")+"<br>Sinkron terakhir: "+new Date(ST.at).toLocaleString("id-ID")+"</div><button class='pri' onclick='resync()'>Sinkron ulang</button><p class='mu'><a href='/api/auth/logout'>Keluar dari Strava</a></p></div>"}
 function viewSet(){
  var h="<h1>Profil</h1><div class='mu'>Data tersimpan di perangkat ini.</div>";
- h+="<label>Jenis race</label><select id='f-dist' onchange='rd();save();viewSet()'>"+Object.keys(DIST).map(function(k){return"<option value='"+k+"'"+(S.dist===k?" selected":"")+">"+DIST[k].n+"</option>"}).join("")+"</select>";
+ h+="<div class='card'><b>Target race</b><label>Jenis race</label><select id='f-dist' onchange='rd();save();viewSet()'>"+Object.keys(DIST).map(function(k){return"<option value='"+k+"'"+(S.dist===k?" selected":"")+">"+DIST[k].n+"</option>"}).join("")+"</select>";
  h+="<label>Tanggal race (opsional)</label><input type='date' id='f-race' value='"+S.race+"'>";
  h+="<label>Target waktu (5K/10K: mm:ss · lainnya: j:mm:ss)</label><input id='f-goal' value='"+S.goal+"' placeholder='"+DEF[S.dist]+"'>";
- h+="<label>Km per minggu (dipakai bila Strava belum terhubung)</label><input type='number' id='f-km' value='"+S.km+"'>";
+ h+="</div><div class='card'><b>Kebugaran dan metode</b><label>Km per minggu (dipakai bila Strava belum terhubung)</label><input type='number' id='f-km' value='"+S.km+"'>";
  h+="<label>Critical Power / FTP lari (watt, opsional)</label><input type='number' id='f-cp' value='"+(S.cp||"")+"' placeholder='mis. 250'>";
- if(NSP[S.dist])h+="<label>Metode latihan</label><select id='f-method'><option value='pal'"+(S.method!=="gen"?" selected":"")+">Norwegian Singles (Palladino, "+NSP[S.dist].N+" minggu)</option><option value='gen'"+(S.method==="gen"?" selected":"")+">Pola umum</option></select><label>Lari per minggu</label><select id='f-runs'>"+[4,5,6,7].map(function(n){return"<option"+((+S.runs||6)===n?" selected":"")+">"+n+"</option>"}).join("")+"</select>";
- h+="<label>Berat badan (kg, untuk W/kg dan Level)</label><input type='number' id='f-kg' value='"+(S.kg||"")+"' placeholder='mis. 65'>";
- h+="<div class='card'><b>Kalkulator CP / Critical Speed (tes 3 mnt dan 12 mnt)</b><label>Basis tes</label><select id='c-mode' onchange='cpMode()'><option value='w'>Watt (power meter)</option><option value='p'>Pace (tanpa power meter)</option></select><label id='c-l3'>Rata-rata watt 3 menit</label><input id='c-3' inputmode='decimal' placeholder='mis. 360'><label id='c-l12'>Rata-rata watt 12 menit</label><input id='c-12' inputmode='decimal' placeholder='mis. 280'><button class='pri' onclick='calcCP()'>Hitung</button><div id='cpout' class='mu' style='margin-top:8px'></div>"+(S.csp>0?"<div class='mu' style='margin-top:8px'>Critical Speed aktif: <b>"+p2s(S.csp)+"/km</b> <button class='chip' onclick='clearCS()'>Hapus</button></div>":"")+"</div>";
- h+="<label>Cedera / area bermasalah</label><div class='chips'>"+Object.keys(INJ).map(function(k){return"<button class='chip"+(S.inj.indexOf(k)>-1?" on":"")+"' onclick=\"tg('"+k+"')\">"+INJ[k].n+"</button>"}).join("")+"</div>";
+ if(NSP[S.dist])h+="<label>Metode latihan</label><select id='f-method'><option value='pal'"+(S.method!=="gen"?" selected":"")+">Norwegian Singles (Palladino, "+NSP[S.dist].N+" minggu)</option><option value='gen'"+(S.method==="gen"?" selected":"")+">Pola umum</option></select><label>Lari per minggu</label><select id='f-runs'>"+[4,5,6,7].map(function(n){return"<option value='"+n+"'"+((+S.runs||5)===n?" selected":"")+">"+n+(n===5?" (istirahat Senin dan Jumat)":n===4?" (istirahat 3 hari)":n===6?" (istirahat Jumat)":"")+"</option>"}).join("")+"</select>";
+ h+="<label>Berat badan (kg, untuk W/kg dan Level)</label><input type='number' id='f-kg' value='"+(S.kg||"")+"' placeholder='mis. 65'></div>";
+ h+="<details class='acc'><summary>Kalkulator CP / Critical Speed (tes 3 mnt dan 12 mnt)</summary><div class='card'><label>Basis tes</label><select id='c-mode' onchange='cpMode()'><option value='w'>Watt (power meter)</option><option value='p'>Pace (tanpa power meter)</option></select><label id='c-l3'>Rata-rata watt 3 menit</label><input id='c-3' inputmode='decimal' placeholder='mis. 360'><label id='c-l12'>Rata-rata watt 12 menit</label><input id='c-12' inputmode='decimal' placeholder='mis. 280'><button class='pri' onclick='calcCP()'>Hitung</button><div id='cpout' class='mu' style='margin-top:8px'></div>"+(S.csp>0?"<div class='mu' style='margin-top:8px'>Critical Speed aktif: <b>"+p2s(S.csp)+"/km</b> <button class='chip' onclick='clearCS()'>Hapus</button></div>":"")+"</div></details>";
+ h+="<div class='card'><b>Cedera / area bermasalah</b><div class='chips' style='margin-top:10px'>"+Object.keys(INJ).map(function(k){return"<button class='chip"+(S.inj.indexOf(k)>-1?" on":"")+"' onclick=\"tg('"+k+"')\">"+INJ[k].n+"</button>"}).join("")+"</div></div>";
  h+="<button class='pri' onclick='sv()'>Simpan dan buat program</button>"+progCard()+"<h2>Strava</h2>"+stravaCard();
- h+="<div class='card'><b>Sumber metode marathon</b><div class='mu'>Mengacu pada <a href='https://docs.google.com/document/d/e/2PACX-1vSQDZhOryRnWpzfaXsxcvLXoSpPAkz53EdDrz-OngwNUVc5M2SQgaOWYvYhTL0QOlkYnXzq727CRi3N/pub' target='_blank' rel='noopener'>Final Surge Training Plan Guide (Gen3 Marathon, Norwegian Singles) oleh Steve Palladino</a>. Struktur, aturan, dan angka acuan diringkas dengan kata sendiri. Tabel Level dan persentase CP per sesi tidak bisa saya akses, jadi bagian itu estimasi. Sumber hanya membahas marathon. 5K, 10K, dan half marathon adalah adaptasi saya dengan struktur yang sama; ultra memakai pola umum.</div></div>";
+ h+="<details class='acc'><summary>Sumber metode</summary><div class='card'><div class='mu'>Mengacu pada <a href='https://docs.google.com/document/d/e/2PACX-1vSQDZhOryRnWpzfaXsxcvLXoSpPAkz53EdDrz-OngwNUVc5M2SQgaOWYvYhTL0QOlkYnXzq727CRi3N/pub' target='_blank' rel='noopener'>Final Surge Training Plan Guide (Gen3 Marathon, Norwegian Singles) oleh Steve Palladino</a>. Struktur, aturan, dan angka acuan diringkas dengan kata sendiri. Tabel Level dan persentase CP per sesi tidak bisa saya akses, jadi bagian itu estimasi. Sumber hanya membahas marathon. 5K, 10K, dan half marathon adalah adaptasi saya dengan struktur yang sama; ultra memakai pola umum.</div></div></details>";
  h+="<div class='foot'>Dibuat oleh : <b>@tr1yon0</b></div>";
  $("v-set").innerHTML=h}
 function tg(k){rd();var i=S.inj.indexOf(k);i>-1?S.inj.splice(i,1):S.inj.push(k);save();viewSet()}

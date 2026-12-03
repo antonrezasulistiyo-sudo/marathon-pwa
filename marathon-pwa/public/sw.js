@@ -1,4 +1,4 @@
-const C = "mp-v9";
+const C = "mp-v12";
 const ASSETS = ["/", "/data.js", "/app.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(C).then((c) => c.addAll(ASSETS)));
